@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Email Header Checker</title><style>*{box-sizing:border-box}body{margin:0;font-family:system-ui,sans-serif;background:#0b1220;color:#e8eef7;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px}.card{background:#131c2e;border:1px solid #24334d;border-radius:20px;padding:28px;max-width:560px;width:100%}h1{font-size:1.5rem;margin:0 0 6px}p.sub{color:#9fb2cc;margin:0 0 20px;font-size:.95rem}input,textarea{width:100%;padding:14px;border-radius:12px;border:1px solid #2c3d5c;background:#0b1220;color:#fff;font-size:1rem}textarea{min-height:150px;font-family:ui-monospace,monospace;font-size:.85rem}ul{margin:14px 0 0;padding-left:20px;color:#c9d6ea}li{margin:6px 0}.note{margin-top:18px;font-size:.82rem;color:#7d90ad}.warn{color:#fbbf24}</style></head>
+<body><main class="card">
+<h1>📧 Email Header Checker</h1>
+<p class="sub">Paste email headers (Gmail: ⋮ → Show original). Explained in English + Bengali, only in your browser — nothing is uploaded.</p>
+<textarea id="v" placeholder="From: ...&#10;Received: ...&#10;Authentication-Results: ..." spellcheck="false"></textarea>
+<ul id="out"></ul>
+<p class="note warn">⚠️ This only reads what you paste — it cannot prove who really sent the mail. / এটা শুধু paste করা header পড়ে, আসল প্রেরক প্রমাণ করতে পারে না।</p>
+</main><script>
+function parse(raw){const h={};let cur=null;
+ for(const line of raw.split(/\r?\n/)){if(!line.trim()){if(Object.keys(h).length)break;continue;}
+  if(/^[ \t]/.test(line)&&cur){h[cur][h[cur].length-1]+=" "+line.trim();continue;}
+  const m=line.match(/^([A-Za-z][A-Za-z0-9-]*):\s*(.*)$/);
+  if(m){cur=m[1].toLowerCase();(h[cur]=h[cur]||[]).push(m[2].trim());}else cur=null;}
+ return h;}
+function domain(v){const m=(v||"").match(/@([A-Za-z0-9.-]+\.[A-Za-z]{2,})/);return m?m[1].toLowerCase():"";}
+function check(raw){const h=parse(raw);if(!Object.keys(h).length)return[];
+ const out=[];let score=0;const first=n=>(h[n]||[""])[0];
+ const rec=(h["received"]||[]).length;
+ if(rec)out.push("Received chain: "+rec+" hop(s) — read bottom-up, last line is the start. / নিচ থেকে উপরে পড়ুন।");
+ else{score+=15;out.push("⚠️ No Received lines — real mail always has them. / Received লাইন নেই।");}
+ const from=domain(first("from")),reply=domain(first("reply-to")),ret=domain(first("return-path"));
+ if(!from){score+=20;out.push("⚠️ No usable From address. / From ঠিকানা পাওয়া যায়নি।");}
+ if(reply&&from&&reply!==from){score+=30;out.push("🚨 Reply-To ("+reply+") differs from From ("+from+") — replies go elsewhere. / Reply অন্য জায়গায় যাবে।");}
+ if(ret&&from&&ret!==from){score+=15;out.push("⚠️ Return-Path ("+ret+") differs from From ("+from+"). / Return-Path আলাদা।");}
+ const auth=(h["authentication-results"]||[]).join(" ").toLowerCase();let any=false;
+ for(const n of["spf","dkim","dmarc"]){const m=auth.match(new RegExp("\\b"+n+"\\s*=\\s*(\\w+)"));
+  if(m){any=true;if(m[1]==="pass")out.push("✅ "+n.toUpperCase()+": pass");
+   else if(/fail/.test(m[1])){score+=25;out.push("🚨 "+n.toUpperCase()+": "+m[1]+" — strong warning sign. / বড় সতর্ক সংকেত।");}
+   else{score+=8;out.push("⚠️ "+n.toUpperCase()+": "+m[1]);}}}
+ if(!any){score+=15;out.push("⚠️ No Authentication-Results (SPF/DKIM/DMARC missing). / ফলাফল পাওয়া যায়নি।");}
+ if(!first("message-id")){score+=8;out.push("⚠️ No Message-ID. / Message-ID নেই।");}
+ score=Math.min(100,score);
+ const verdict=score>=50?"🚨 Suspicious ("+score+"/100) — verify another way before clicking or replying. / সন্দেহজনক।"
+  :score>=20?"⚠️ Some warning signs ("+score+"/100) — check carefully. / কিছু সতর্ক সংকেত আছে।"
+  :"✅ No strong warning signs ("+score+"/100). / বড় সতর্ক সংকেত নেই।";
+ return[verdict,...out];}
+const input=document.getElementById("v"),out=document.getElementById("out");
+input.addEventListener("input",()=>{out.innerHTML=check(input.value).map(t=>`<li>${t.replace(/</g,"&lt;")}</li>`).join("");});
+</script></body></html>
