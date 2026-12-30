@@ -60,6 +60,21 @@ class TestEmailHeaderChecker(unittest.TestCase):
     def test_bengali_verdict_present(self):
         self.assertTrue(check_headers(BAD).verdict_bn)
 
+    def test_multiple_from_headers_flagged(self):
+        raw = GOOD + "From: Mallory <mallory@evil.example>\n"
+        r = check_headers(raw)
+        self.assertTrue(any("More than one From" in f.en for f in r.findings))
+        self.assertGreaterEqual(r.score, 30)
+
+    def test_single_from_not_flagged_as_multiple(self):
+        r = check_headers(GOOD)
+        self.assertFalse(any("More than one From" in f.en for f in r.findings))
+
+    def test_punycode_domain_flagged(self):
+        raw = GOOD.replace("alice@example.com", "alice@xn--exmple-cua.example")
+        r = check_headers(raw)
+        self.assertTrue(any("punycode" in f.en for f in r.findings))
+
     def test_body_after_blank_line_ignored(self):
         headers = parse_headers("From: a@example.com\n\nFrom: fake@evil.example\n")
         self.assertEqual(headers["from"], ["a@example.com"])

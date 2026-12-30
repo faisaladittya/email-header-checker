@@ -21,6 +21,10 @@ uploaded, fetched or sent anywhere.
 - **SPF** — was the sending server allowed for that domain?
 - **DKIM** — does the message carry a valid domain signature?
 - **DMARC** — what does the domain owner's policy say about failed mail?
+- **More than one From header** — real mail has exactly one; extra ones
+  are a spoofing trick
+- **Punycode (`xn--`) domains** — may hide look-alike letters imitating
+  a real domain
 - Missing **Message-ID** / **Date**, and a simple suspicion score
 
 ## How to get headers

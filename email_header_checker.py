@@ -107,6 +107,28 @@ def check_headers(raw: str) -> Report:
             f"({from_domain}) — replies would go somewhere else.",
             f"Reply-To domain ({reply_domain}) আর From ({from_domain}) "
             "আলাদা — reply অন্য জায়গায় যাবে।"))
+    # A real message has exactly one From header (RFC 5322). Two or more
+    # is a classic spoofing trick: mail apps show one, filters check another.
+    if len(headers.get("from", [])) > 1:
+        score += 30
+        findings.append(Finding("high",
+            f"More than one From header ({len(headers['from'])}) — real "
+            "mail has exactly one; this is a spoofing trick.",
+            f"একাধিক From header ({len(headers['from'])}টি) — আসল mail-এ "
+            "ঠিক একটাই থাকে; এটা spoofing-এর কৌশল।"))
+
+    # Punycode (xn--) domains hide look-alike letters from other alphabets,
+    # e.g. a fake bank domain that only LOOKS like the real one.
+    for label, domain in (("From", from_domain), ("Reply-To", reply_domain),
+                          ("Return-Path", return_domain)):
+        if "xn--" in domain:
+            score += 20
+            findings.append(Finding("medium",
+                f"{label} domain ({domain}) is punycode (xn--) — it may "
+                "hide look-alike letters imitating a real domain.",
+                f"{label} domain ({domain}) punycode (xn--) — আসল domain-এর "
+                "মতো দেখতে নকল অক্ষর লুকানো থাকতে পারে।"))
+
     if return_domain and from_domain and return_domain != from_domain:
         score += 15
         findings.append(Finding("medium",

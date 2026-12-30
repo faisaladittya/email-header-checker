@@ -24,6 +24,9 @@ function check(raw){const h=parse(raw);if(!Object.keys(h).length)return[];
  const from=domain(first("from")),reply=domain(first("reply-to")),ret=domain(first("return-path"));
  if(!from){score+=20;out.push("⚠️ No usable From address. / From ঠিকানা পাওয়া যায়নি।");}
  if(reply&&from&&reply!==from){score+=30;out.push("🚨 Reply-To ("+reply+") differs from From ("+from+") — replies go elsewhere. / Reply অন্য জায়গায় যাবে।");}
+ if((h["from"]||[]).length>1){score+=30;out.push("🚨 More than one From header — real mail has exactly one; spoofing trick. / একাধিক From header — spoofing-এর কৌশল।");}
+ for(const [label,d] of [["From",from],["Reply-To",reply],["Return-Path",ret]])
+  if(d.includes("xn--")){score+=20;out.push("⚠️ "+label+" domain ("+d+") is punycode (xn--) — may hide look-alike letters. / নকল অক্ষর লুকানো থাকতে পারে।");}
  if(ret&&from&&ret!==from){score+=15;out.push("⚠️ Return-Path ("+ret+") differs from From ("+from+"). / Return-Path আলাদা।");}
  const auth=(h["authentication-results"]||[]).join(" ").toLowerCase();let any=false;
  for(const n of["spf","dkim","dmarc"]){const m=auth.match(new RegExp("\\b"+n+"\\s*=\\s*(\\w+)"));
